@@ -3,3 +3,5 @@ reports
 test-results
 playwright/.auth
 package-lock.json
+playwright-report
+blob-report

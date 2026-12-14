@@ -11,11 +11,14 @@ export default defineConfig({
   expect: { timeout: 5_000 },
   outputDir: 'test-results',
 
-  reporter: [
-    ['list'],
-    ['html', { outputFolder: 'reports/html', open: 'never' }],
-    ['junit', { outputFile: 'reports/junit/results.xml' }],
-  ],
+  // In CI every job writes a "blob" report; the workflow merges them into one HTML report.
+  reporter: runtime.isCI
+    ? [['list'], ['blob'], ['junit', { outputFile: 'reports/junit/results.xml' }]]
+    : [
+        ['list'],
+        ['html', { outputFolder: 'reports/html', open: 'never' }],
+        ['junit', { outputFile: 'reports/junit/results.xml' }],
+      ],
 
   use: {
     baseURL: env.baseURL,
