@@ -1,0 +1,78 @@
+name: Playwright tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      rolnopol_ref:
+        description: Branch, tag or commit of the Rolnopol app to test
+        default: main
+
+env:
+  CI: true
+  TEST_ENV: ci
+  APP_PATH: ${{ github.workspace }}/rolnopol-app
+
+jobs:
+  quality:
+    name: Lint, format and type check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+  test:
+    name: Tests (${{ matrix.project }})
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [api, ui, mocked]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check out the application under test
+        uses: actions/checkout@v7
+        with:
+          repository: jaktestowac/rolnopol
+          ref: ${{ inputs.rolnopol_ref || 'main' }}
+          path: rolnopol-app
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install test dependencies
+        run: npm ci
+
+      - name: Install application dependencies
+        run: npm ci
+        working-directory: rolnopol-app
+
+      - name: Install Playwright browser
+        if: matrix.project != 'api'
+        run: npx playwright install --with-deps chromium
+
+      # Playwright starts the app itself (webServer in playwright.config.ts) because APP_PATH is set.
+      - name: Run tests
+        run: npx playwright test --project=${{ matrix.project }}
+
+      - name: Upload report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-${{ matrix.project }}
+          path: |
+            reports/
+            test-results/
+          retention-days: 14
