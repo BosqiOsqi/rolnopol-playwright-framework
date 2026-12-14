@@ -3,6 +3,8 @@
 Test automation framework built from scratch for the [Rolnopol](https://github.com/jaktestowac/rolnopol) application
 (farm management app with a web UI and a REST API).
 
+**Latest test report:** https://bosqiosqi.github.io/rolnopol-playwright-framework/ (published by CI after every push to `main`).
+
 It covers three test levels:
 
 | Level                         | What it checks                                           | Needs a browser | Needs real backend data   |
@@ -19,6 +21,7 @@ It covers three test levels:
 | **TypeScript** (strict)                                       | Typed API models and page objects catch mistakes before the run and make the code self-documenting.                    |
 | **ESLint** + `typescript-eslint` + `eslint-plugin-playwright` | Catches floating promises (missing `await`), forbidden `waitForTimeout`, non web-first assertions.                     |
 | **Prettier**                                                  | One code style, no style discussions in code review.                                                                   |
+| **@axe-core/playwright**                                      | Automated WCAG 2.1 A/AA checks inside the same Playwright tests.                                                       |
 | **dotenv**                                                    | Environment selection and local overrides without touching the code.                                                   |
 | **GitHub Actions**                                            | CI-ready pipeline: quality gate first, then tests per project in parallel, reports uploaded as artifacts.              |
 
@@ -76,6 +79,8 @@ Key decisions:
 │   │   ├── api.fixtures.ts            # authApi, testUser, fieldsApi, userRegistry (cleanup)
 │   │   ├── ui.fixtures.ts             # page objects, apiMocks
 │   │   └── index.ts                   # merged `test` + loggedInUser – the only import tests need
+│   ├── utils/
+│   │   └── accessibility.ts           # readable axe violation list + full report attachment
 │   ├── mocks/
 │   │   ├── api-mocks.ts               # page.route() helpers for API responses and errors
 │   │   └── farm.mock-data.ts          # static, predictable data for mocked tests
@@ -96,24 +101,27 @@ Key decisions:
 
 ## Test scenarios
 
-| #   | Project | Scenario                                                                       | Why it matters                                  |
-| --- | ------- | ------------------------------------------------------------------------------ | ----------------------------------------------- |
-| 1   | ui      | New farmer registers, logs in and sees own data on the profile `@smoke`        | Main entry path of every user                   |
-| 2   | ui      | Wrong password shows an error and the user stays on the login page             | Security and user feedback                      |
-| 3   | api     | Field lifecycle: create → visible on list → update → delete `@smoke`           | Core business object of the app                 |
-| 4   | api     | A farmer cannot see or update a field of another farmer                        | Data isolation between users (authorization)    |
-| 5   | api     | Protected endpoint rejects a request with no token (401) / invalid token (403) | Authentication, data-driven (one test, 2 cases) |
-| 6   | api     | Field with negative area is rejected — **known bug**                           | Input validation                                |
-| 7   | mocked  | Dashboard totals and field list are built correctly from API data              | UI aggregation logic, independent of backend    |
-| 8   | mocked  | User is informed when fields cannot be loaded (HTTP 500) — **known bug**       | Error handling in the UI                        |
+| #   | Project | Scenario                                                                       | Why it matters                                    |
+| --- | ------- | ------------------------------------------------------------------------------ | ------------------------------------------------- |
+| 1   | ui      | New farmer registers, logs in and sees own data on the profile `@smoke`        | Main entry path of every user                     |
+| 2   | ui      | Wrong password shows an error and the user stays on the login page             | Security and user feedback                        |
+| 3   | api     | Field lifecycle: create → visible on list → update → delete `@smoke`           | Core business object of the app                   |
+| 4   | api     | A farmer cannot see or update a field of another farmer                        | Data isolation between users (authorization)      |
+| 5   | api     | Protected endpoint rejects a request with no token (401) / invalid token (403) | Authentication, data-driven (one test, 2 cases)   |
+| 6   | api     | Field with negative area is rejected — **known bug**                           | Input validation                                  |
+| 7   | mocked  | Dashboard totals and field list are built correctly from API data              | UI aggregation logic, independent of backend      |
+| 8   | mocked  | User is informed when fields cannot be loaded (HTTP 500) — **known bug**       | Error handling in the UI                          |
+| 9   | ui      | Login and registration pages have no WCAG 2.1 AA violations `@a11y`            | Accessibility of public pages (one test, 2 pages) |
+| 10  | ui      | Profile page has no WCAG 2.1 AA violations `@a11y` — **known bug**             | Accessibility of a logged-in page                 |
 
 ### Known issues found in the application
 
-| Area                 | Observed                                                                            | Expected                      |
-| -------------------- | ----------------------------------------------------------------------------------- | ----------------------------- |
-| `POST /fields`       | Accepts `area: -5` and an empty `name`, returns 201                                 | 400 with a validation message |
-| Fields dashboard     | When `GET /fields` returns 500, the list says "No fields found." and no error shows | An error message for the user |
-| `DELETE /fields/:id` | Deleting a field that does not exist returns 200 (not covered by a test)            | 404                           |
+| Area                 | Observed                                                                                  | Expected                                  |
+| -------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `POST /fields`       | Accepts `area: -5` and an empty `name`, returns 201                                       | 400 with a validation message             |
+| Fields dashboard     | When `GET /fields` returns 500, the list says "No fields found." and no error shows       | An error message for the user             |
+| Profile navigation   | Link shows "Welcome, {name}" but its `aria-label` is "Profile" (WCAG 2.5.3 Label in Name) | Accessible name includes the visible text |
+| `DELETE /fields/:id` | Deleting a field that does not exist returns 200 (not covered by a test)                  | 404                                       |
 
 ## Getting started
 
@@ -150,6 +158,7 @@ Then choose one of two ways to provide the app:
 | `npm run test:ui`     | UI tests only                              |
 | `npm run test:mocked` | Mocked frontend tests only                 |
 | `npm run test:smoke`  | Tests tagged `@smoke`                      |
+| `npm run test:a11y`   | Accessibility tests (`@a11y`)              |
 | `npm run test:headed` | Run with a visible browser                 |
 | `npm run test:debug`  | Playwright Inspector, step by step         |
 | `npm run report`      | Open the last HTML report                  |
@@ -171,9 +180,11 @@ Adding a new environment (e.g. staging) means adding one entry in `config/env.ts
 
 - **HTML report** (`reports/html`) with steps, annotations (known bugs) and, on failure, screenshot and trace.
 - **JUnit XML** (`reports/junit/results.xml`) for CI dashboards.
+- **Accessibility scans**: the full axe output is attached to each a11y test as JSON; the test error lists one line per violation.
 - **Trace** is kept for failed tests: `npx playwright show-trace <path>/trace.zip`. Video is recorded only in CI.
 
-In CI the reports are uploaded as an artifact of every job.
+In CI every test job writes a blob report. A separate job merges them into one HTML report, uploads it as an artifact
+and publishes it on GitHub Pages.
 
 ## CI
 
@@ -182,7 +193,9 @@ In CI the reports are uploaded as an artifact of every job.
 1. **quality** job: `npm run check` (types, lint, formatting). Tests do not start if it fails.
 2. **test** job, one per project (`api`, `ui`, `mocked`) running in parallel: checks out Rolnopol, installs it, and
    Playwright starts it through `webServer`. The Rolnopol version can be chosen when the workflow is started manually.
-3. Reports are uploaded even if tests fail. `retries: 1` in CI separates flaky failures from real ones in the report.
+3. **report** job merges the blob reports of all test jobs into one HTML report, also when tests fail.
+4. **deploy-report** job publishes that report on GitHub Pages for pushes to `main`.
+5. `retries: 1` in CI separates flaky failures from real ones in the report.
 
 ## Assumptions and limitations
 
@@ -192,7 +205,7 @@ In CI the reports are uploaded as an artifact of every job.
   they are safe to run in parallel against a shared instance.
 - The fields dashboard has no `data-testid` attributes, so its page object uses ids and classes. Adding test ids would
   be the first improvement to request from developers.
-- The scope is intentionally small (8 scenarios) to show the structure. The framework is built to add more pages,
+- The scope is intentionally small (10 scenarios) to show the structure. The framework is built to add more pages,
   clients and tests without changing existing code.
 
 ## Use of AI
@@ -209,5 +222,5 @@ This solution was built with the help of an AI assistant (Claude, Anthropic), as
 
 - Contract tests: validate API responses against the app's OpenAPI schema (`/schema/openapi.json`).
 - More browsers (Firefox, WebKit) as extra projects, and CI sharding when the suite grows.
-- Accessibility checks with `@axe-core/playwright` on key pages.
+- Accessibility checks on more pages (dashboards, forms with validation errors).
 - Git hooks (husky + lint-staged) to run `npm run check` before commit.
