@@ -24,7 +24,10 @@ export class ApiMocks {
 
   async serverError(endpoint: string, status = 500): Promise<void> {
     await this.page.route(this.pattern(endpoint), (route: Route) =>
-      route.fulfill({ status, json: { success: false, timestamp: new Date().toISOString(), error: 'Internal Server Error' } }),
+      route.fulfill({
+        status,
+        json: { success: false, timestamp: new Date().toISOString(), error: 'Internal Server Error' },
+      }),
     );
   }
 

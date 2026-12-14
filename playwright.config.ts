@@ -22,7 +22,8 @@ export default defineConfig({
     testIdAttribute: 'data-testid',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    video: 'retain-on-failure',
+    // Trace is the main debugging tool; video is recorded only in CI where nobody watches the run.
+    video: runtime.isCI ? 'retain-on-failure' : 'off',
     channel: runtime.browserChannel,
   },
 
