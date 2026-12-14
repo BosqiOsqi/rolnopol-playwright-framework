@@ -13,10 +13,9 @@
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "baseUrl": ".",
     "paths": {
-      "@config/*": ["config/*"],
-      "@src/*": ["src/*"]
+      "@config/*": ["./config/*"],
+      "@src/*": ["./src/*"]
     }
   },
   "include": ["config/**/*.ts", "src/**/*.ts", "tests/**/*.ts", "playwright.config.ts", "eslint.config.mjs"]
