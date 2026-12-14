@@ -195,6 +195,16 @@ In CI the reports are uploaded as an artifact of every job.
 - The scope is intentionally small (8 scenarios) to show the structure. The framework is built to add more pages,
   clients and tests without changing existing code.
 
+## Use of AI
+
+This solution was built with the help of an AI assistant (Claude, Anthropic), as allowed by the task.
+
+- **AI was used for:** exploring the Rolnopol UI and API, generating the first version of the project skeleton,
+  boilerplate code and documentation drafts.
+- **I was responsible for:** the choice of tools and architecture, the test scenarios and their business value,
+  reviewing every file, running the suite locally and in CI, and confirming the application bugs listed above.
+- Commits made with AI assistance carry a `Co-Authored-By` trailer, so the history shows this openly.
+
 ## Possible next steps
 
 - Contract tests: validate API responses against the app's OpenAPI schema (`/schema/openapi.json`).
