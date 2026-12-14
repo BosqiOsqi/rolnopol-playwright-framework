@@ -9,9 +9,10 @@
   },
   "scripts": {
     "test": "playwright test",
-    "test:ui": "playwright test --project=ui",
     "test:api": "playwright test --project=api",
+    "test:ui": "playwright test --project=ui",
     "test:mocked": "playwright test --project=mocked",
+    "test:smoke": "playwright test --grep @smoke",
     "test:headed": "playwright test --headed",
     "test:debug": "playwright test --debug",
     "report": "playwright show-report reports/html",
